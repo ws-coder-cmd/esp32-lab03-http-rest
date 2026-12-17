@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lab 03: HTTP &amp; RESTful API — Interactive Teaching Studio</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="badge-lab">LAB 03</span>
+        <div>
+          <h1>Lab 03 : HTTP &amp; RESTful API สำหรับระบบไอโอที (ESP32)</h1>
+          <p class="subtitle">รายวิชา ปฏิบัติการวิศวกรรมเครือข่ายไร้สายและไอโอที (Wireless IoT Engineering Laboratory) &bull; ผู้สอน: ดร.วิญญู ศิลาบุตร</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-projector-mode" class="btn btn-outline" type="button" title="ขยายขนาดตัวอักษรสำหรับสอนบนโปรเจกเตอร์">
+          โหมดโปรเจกเตอร์: ปิด
+        </button>
+      </div>
+    </div>
+    <nav class="main-nav" aria-label="บทเรียนหลัก">
+      <button class="nav-tab active" data-target="panel-hour1" type="button">
+        <span class="tab-step">ชั่วโมงที่ 1</span>
+        <span class="tab-title">พื้นฐาน: HTTP &amp; Web Server</span>
+      </button>
+      <button class="nav-tab" data-target="panel-hour2" type="button">
+        <span class="tab-step">ชั่วโมงที่ 2</span>
+        <span class="tab-title">REST API, JSON &amp; บอร์ดจำลอง</span>
+      </button>
+      <button class="nav-tab" data-target="panel-hour3" type="button">
+        <span class="tab-step">ชั่วโมงที่ 3</span>
+        <span class="tab-title">Non-blocking, ลงบอร์ดจริง &amp; Quiz</span>
+      </button>
+      <button class="nav-tab" data-target="panel-cheatsheet" type="button">
+        <span class="tab-step">วิธีการแก้ปัญหา</span>
+        <span class="tab-title">วิธีการแก้ปัญหา &amp; คู่มืออ้างอิง</span>
+      </button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- ==================== HOUR 1 ==================== -->
+    <section id="panel-hour1" class="tab-panel active">
+      <div class="panel-banner">
+        <div>
+          <span class="pill pill-blue">ชั่วโมงที่ 1 (00:00 – 01:00)</span>
+          <h2>พื้นฐาน: เว็บทำงานอย่างไร และ ESP32 เป็น Web Server ได้อย่างไร?</h2>
+          <p>ไม่ต้องมีพื้นฐานมาก่อน — เริ่มจากภาพเปรียบเทียบในชีวิตจริง ดูโครงสร้าง HTTP แล้วทดลองจำลอง Web Server พื้นฐานทีละบรรทัด</p>
+        </div>
+      </div>
+
+      <div id="h1-theory-root" class="stack-lg"></div>
+      <div id="h1-analogy-sim" class="card"></div>
+      <div id="h1-anatomy-sim" class="card"></div>
+      <div id="h1-webserver-sim" class="card"></div>
+      <div id="h1-code-walkthrough" class="card"></div>
+
+      <div class="panel-footer-nav">
+        <span></span>
+        <button class="btn btn-primary btn-lg" data-goto="panel-hour2" type="button">
+          ไปต่อชั่วโมงที่ 2: RESTful API &amp; JSON &rarr;
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== HOUR 2 ==================== -->
+    <section id="panel-hour2" class="tab-panel">
+      <div class="panel-banner">
+        <div>
+          <span class="pill pill-teal">ชั่วโมงที่ 2 (01:00 – 02:00)</span>
+          <h2>RESTful API &amp; JSON: แยกข้อมูลออกจากหน้าเว็บ เพื่อใช้งานจริงกับทุกแอป</h2>
+          <p>เข้าใจเหตุผลที่ต้องใช้ JSON และ <code>ArduinoJson</code> v7 พร้อมทดลองยิง API เข้าบอร์ด ESP32 จำลอง (Onboard LED 4 โหมด + Potentiometer)</p>
+        </div>
+      </div>
+
+      <div id="h2-theory-root" class="stack-lg"></div>
+      <div id="h2-json-lab" class="card"></div>
+      <div id="h2-esp32-sim" class="card"></div>
+      <div id="h2-code-walkthrough" class="card"></div>
+
+      <div class="panel-footer-nav">
+        <button class="btn btn-outline" data-goto="panel-hour1" type="button">&larr; กลับชั่วโมงที่ 1</button>
+        <button class="btn btn-primary btn-lg" data-goto="panel-hour3" type="button">
+          ไปต่อชั่วโมงที่ 3: Non-blocking &amp; ลงมือทำจริง &rarr;
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== HOUR 3 ==================== -->
+    <section id="panel-hour3" class="tab-panel">
+      <div class="panel-banner">
+        <div>
+          <span class="pill pill-amber">ชั่วโมงที่ 3 (02:00 – 03:00)</span>
+          <h2>เขียนโปรแกรมให้เสถียร (<code>millis()</code>), ขั้นตอนลงบอร์ดจริง และทดสอบความเข้าใจ</h2>
+          <p>เห็นผลกระทบของ <code>delay()</code> เทียบกับ <code>millis()</code> แบบสดๆ พร้อมคู่มือลงมือทำจริง 5 ขั้นตอน และแบบทดสอบก่อนลงแล็บ</p>
+        </div>
+      </div>
+
+      <div id="h3-theory-root" class="stack-lg"></div>
+      <div id="h3-millis-sim" class="card"></div>
+      <div id="h3-hardware-guide" class="card"></div>
+      <div id="h3-challenge-quiz" class="card"></div>
+
+      <div class="panel-footer-nav">
+        <button class="btn btn-outline" data-goto="panel-hour2" type="button">&larr; กลับชั่วโมงที่ 2</button>
+        <button class="btn btn-primary" data-goto="panel-cheatsheet" type="button">ดูวิธีการแก้ปัญหา &amp; คู่มืออ้างอิง &rarr;</button>
+      </div>
+    </section>
+
+    <!-- ==================== TROUBLESHOOTING & REFERENCE ==================== -->
+    <section id="panel-cheatsheet" class="tab-panel">
+      <div class="panel-banner">
+        <div>
+          <span class="pill pill-purple">Troubleshooting &amp; Reference</span>
+          <h2>วิธีการแก้ปัญหาหน้างาน &amp; คู่มืออ้างอิงฉบับพกพา</h2>
+          <p>รวมคำสั่งสำคัญ โครงสร้าง JSON, <code>curl.exe</code> บน Windows และวิธีแก้ปัญหาที่พบบ่อยเวลาทำแล็บจริง</p>
+        </div>
+      </div>
+
+      <div id="cs-root" class="stack-lg"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>รายวิชา ปฏิบัติการวิศวกรรมเครือข่ายไร้สายและไอโอที (Wireless IoT Engineering Laboratory) &mdash; Lab 03: HTTP &amp; RESTful API (ESP32 + ArduinoJson v7) &bull; ผู้สอน: ดร.วิญญู ศิลาบุตร</p>
+  </footer>
+
+  <!-- Load modules in order (works seamlessly over both file:// and http://) -->
+  <script src="js/data-theory.js"></script>
+  <script src="js/sim-hour1.js"></script>
+  <script src="js/sim-hour2.js"></script>
+  <script src="js/sim-hour3.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
