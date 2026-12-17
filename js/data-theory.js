@@ -99,7 +99,7 @@
   }
 
   // ============================================================================
-  // Exact C++ Code & cURL Examples Matching Lab03.tex
+  // Exact C++ Code & Browser/DevTools Examples Matching Lab03.tex
   // ============================================================================
 
   // Listing 1: lst:lab03_basic (Lines 1-52)
@@ -342,70 +342,64 @@
     '}'
   ].join("\n");
 
-  // Exact Windows curl.exe examples from lst:lab03_curl
-  var curlExamples = [
+  // Browser-first testing examples (Address bar, F12 Network, and Browser Console fetch())
+  var browserTestExamples = [
     {
-      id: "curl-sensor",
-      title: "1. อ่านค่าเซนเซอร์ (GET)",
+      id: "bt-root",
+      title: "1. เปิดหน้าเว็บหลัก (/) ใน Browser",
+      method: "GET",
+      endpoint: "/",
+      expectedStatus: "200 OK",
+      snippet: "http://<ESP32_IP>/",
+      desc: "พิมพ์ URL นี้ในช่อง Address Bar ของ Chrome/Edge แล้วกด F12 เปิดแท็บ Network (เลือก All/Doc) เพื่อยืนยันว่าบอร์ดส่งหน้า HTML Dashboard กลับมาด้วย Status 200 OK"
+    },
+    {
+      id: "bt-sensor",
+      title: "2. ดูค่าเซนเซอร์ (/api/sensor) ในแท็บ Network หรือช่อง URL",
       method: "GET",
       endpoint: "/api/sensor",
       expectedStatus: "200 OK",
-      command: "curl.exe -i http://<ESP32_IP>/api/sensor",
-      desc: "ดึงค่า ADC Raw และ Voltage ปัจจุบันจากขา GPIO 34 ในรูปแบบ JSON (-i ให้แสดง HTTP Headers ด้วย)"
+      snippet: "http://<ESP32_IP>/api/sensor",
+      desc: "ในหน้า Dashboard ให้เปิด F12 → แท็บ Network → ตัวกรอง Fetch/XHR เพื่อดูการดึง JSON ทุก 1 วินาที (Status 200, ขนาด ~30 B) หรือเปิด URL นี้ในแท็บใหม่เพื่อดูค่า JSON ดิบโดยตรง"
     },
     {
-      id: "curl-led-get",
-      title: "2. อ่านสถานะ LED (GET)",
-      method: "GET",
-      endpoint: "/api/led",
-      expectedStatus: "200 OK",
-      command: "curl.exe -i http://<ESP32_IP>/api/led",
-      desc: "ตรวจสอบว่า Onboard LED (GPIO 2) ตอนนี้อยู่ในโหมดใด (off, on, blink หรือ fast)"
-    },
-    {
-      id: "curl-led-post-ok",
-      title: "3. สั่งให้ LED กระพริบถี่ (POST + JSON)",
+      id: "bt-led-fast",
+      title: "3. กดปุ่ม FAST บนหน้าเว็บ แล้วดู POST /api/led ในแท็บ Network",
       method: "POST",
       endpoint: "/api/led",
       expectedStatus: "200 OK",
-      command: 'curl.exe -i -X POST http://<ESP32_IP>/api/led -H "Content-Type: application/json" -d "{\\"mode\\":\\"fast\\"}"',
-      desc: "ส่งคำสั่งเปลี่ยนโหมด LED เป็น fast ด้วย JSON payload (ต้อง escape \\\" รอบคีย์และค่าบน Windows)"
+      snippet: "fetch('http://<ESP32_IP>/api/led', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'fast' }) }).then(r => r.json()).then(console.log);",
+      desc: "เปิด F12 → Network → Fetch/XHR แล้วกดปุ่ม FAST บนหน้า Dashboard จากนั้นคลิกรายการ /api/led เพื่อตรวจดู Request Payload ({\"mode\":\"fast\"}) และ Response (หรือคัดลอกโค้ดด้านล่างไปรันในแท็บ Console)"
     },
     {
-      id: "curl-led-post-400",
-      title: "4. ทดสอบส่งค่าผิดพลาดเพื่อดู Status 400 Bad Request",
-      method: "POST",
-      endpoint: "/api/led",
-      expectedStatus: "400 Bad Request",
-      command: 'curl.exe -i -X POST http://<ESP32_IP>/api/led -H "Content-Type: application/json" -d "{\\"mode\\":\\"turbo\\"}"',
-      desc: "ส่งโหมด \"turbo\" ที่ไม่ได้รองรับ เพื่อทดสอบระบบ Validation บน ESP32 ว่าตอบ 400 พร้อม JSON error"
-    },
-    {
-      id: "curl-404",
-      title: "5. ทดสอบเรียก URL ที่ไม่มีอยู่จริงเพื่อดู Status 404 Not Found",
+      id: "bt-404",
+      title: "4. เปิด /api/unknown เพื่อดู Status 404 Not Found ในช่อง URL",
       method: "GET",
       endpoint: "/api/unknown",
       expectedStatus: "404 Not Found",
-      command: "curl.exe -i http://<ESP32_IP>/api/unknown",
-      desc: "เรียก Endpoint ที่ไม่ได้ลงทะเบียนไว้ เพื่อดูการทำงานของ handleNotFound()"
+      snippet: "http://<ESP32_IP>/api/unknown",
+      desc: "พิมพ์ URL ที่ไม่ได้ลงทะเบียนไว้ในช่อง Address Bar (เปิด F12 → Network ค้างไว้) เพื่อทดสอบการทำงานของ handleNotFound() ว่าตอบ Status 404 Not Found กลับมาถูกต้อง"
+    },
+    {
+      id: "bt-console-400",
+      title: "5. ตัวอย่างโค้ด fetch() ใน Browser Console (ทดสอบ 400 Bad Request)",
+      method: "POST",
+      endpoint: "/api/led",
+      expectedStatus: "400 Bad Request",
+      snippet: "fetch('http://<ESP32_IP>/api/led', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'turbo' }) }).then(r => r.json().then(d => console.log('Status:', r.status, d)));",
+      desc: "เปิดแท็บ F12 → Console (ทำงานได้แม้เปิดจากเว็บอื่นด้วยสิทธิ์ CORS) แล้ววางโค้ดนี้เพื่อส่งโหมด \"turbo\" ที่ไม่ได้รองรับ ดู Status 400 และ JSON error ใน Console/Network"
     }
   ];
 
-  var curlScript = [
-    "# 1. อ่านค่าเซนเซอร์ (GET)",
-    "curl.exe -i http://<ESP32_IP>/api/sensor",
+  var browserTestScript = [
+    "// 1. เปิดหน้า Dashboard ผ่าน Address Bar: http://<ESP32_IP>/",
+    "// 2. อ่านค่าเซนเซอร์ผ่าน Address Bar หรือ Fetch/XHR: http://<ESP32_IP>/api/sensor",
+    "// 3. ทดสอบสั่ง LED โหมด fast ผ่าน Browser Console (F12 -> Console):",
+    "fetch('http://<ESP32_IP>/api/led', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'fast' }) }).then(r => r.json()).then(console.log);",
     "",
-    "# 2. อ่านสถานะ LED (GET)",
-    "curl.exe -i http://<ESP32_IP>/api/led",
-    "",
-    "# 3. สั่งให้ LED กระพริบถี่ (POST + JSON)",
-    'curl.exe -i -X POST http://<ESP32_IP>/api/led -H "Content-Type: application/json" -d "{\\"mode\\":\\"fast\\"}"',
-    "",
-    "# 4. ทดสอบส่งค่าผิดพลาดเพื่อดู Status 400 Bad Request",
-    'curl.exe -i -X POST http://<ESP32_IP>/api/led -H "Content-Type: application/json" -d "{\\"mode\\":\\"turbo\\"}"',
-    "",
-    "# 5. ทดสอบเรียก URL ที่ไม่มีอยู่จริงเพื่อดู Status 404 Not Found",
-    "curl.exe -i http://<ESP32_IP>/api/unknown"
+    "// 4. ทดสอบ 404 Not Found ผ่าน Address Bar: http://<ESP32_IP>/api/unknown",
+    "// 5. ทดสอบ Validation 400 Bad Request ผ่าน Browser Console:",
+    "fetch('http://<ESP32_IP>/api/led', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'turbo' }) }).then(r => r.json().then(d => console.log('Status:', r.status, d)));"
   ].join("\n");
 
   // ============================================================================
@@ -696,7 +690,7 @@
         '<div class="grid-3">' +
           '<div class="concept-box">' +
             '<h4>1. Client กับ Server คือใคร?</h4>' +
-            '<p><strong>Client (ผู้ขอใช้บริการ):</strong> คือเว็บเบราว์เซอร์ (Chrome/Edge), แอปมือถือ, Postman หรือ <code>curl.exe</code> ที่เป็นฝ่ายเริ่มต้นส่งคำขอ</p>' +
+            '<p><strong>Client (ผู้ขอใช้บริการ):</strong> คือเว็บเบราว์เซอร์ (Chrome/Edge), แอปมือถือ หรือสคริปต์โปรแกรมต่างๆ ที่เป็นฝ่ายเริ่มต้นส่งคำขอ</p>' +
             '<p><strong>Server (ผู้ให้บริการ):</strong> ในแล็บนี้คือบอร์ด <strong>ESP32</strong> ที่เปิดรอรับคำขอและส่งข้อมูลหรือตอบรับคำสั่งกลับไป</p>' +
           '</div>' +
           '<div class="concept-box">' +
@@ -735,9 +729,9 @@
             '<ul>' +
               '<li><strong>Bytes (B):</strong> หน่วยวัดขนาดข้อมูลดิจิทัล (ตัวอักษรภาษาอังกฤษ 1 ตัวใช้ประมาณ <strong>1 Byte</strong>) เช่น หน้าเว็บ HTML ยาว ~530 B เทียบกับข้อมูล JSON สั้นๆ เพียง ~30 B</li>' +
               '<li><strong>JSON (ตัวอย่างล่วงหน้า):</strong> รูปแบบข้อความสั้นๆ สำหรับแพ็กข้อมูลสื่อสารกัน เช่น <code>{"mode":"blink"}</code> เพื่อสั่งให้ไฟกระพริบ (จะได้เจาะลึกเต็มรูปแบบในชั่วโมงที่ 2)</li>' +
-              '<li><strong>Browser:</strong> เว็บเบราว์เซอร์ (Chrome/Edge) สำหรับเปิดดูหน้าเว็บและใช้ Developer Tools (F12) ดูการรับ-ส่งข้อมูล</li>' +
-              '<li><strong>Postman &amp; <code>curl.exe</code>:</strong> โปรแกรมและคำสั่ง Terminal สำหรับยิงทดสอบ REST API (<code>GET</code>/<code>POST</code>) เข้าบอร์ดโดยตรงโดยไม่ต้องสร้างหน้าเว็บ</li>' +
-              '<li><strong>JavaScript <code>fetch()</code>:</strong> คำสั่งในหน้าเว็บยุคใหม่ที่ช่วยให้เบราว์เซอร์ดึงข้อมูล JSON จาก ESP32 มาอัปเดตตัวเลขเบื้องหลังได้โดยไม่ต้องกด Refresh</li>' +
+              '<li><strong>Browser (Chrome/Edge):</strong> เว็บเบราว์เซอร์หลักสำหรับเปิดหน้าเว็บ ทดสอบเรียก URL (<code>GET</code>) โดยตรง และแสดงผลหน้า Dashboard</li>' +
+              '<li><strong>F12 DevTools (แท็บ Network):</strong> เครื่องมือตรวจสอบที่ติดมากับเบราว์เซอร์ (กดปุ่ม <code>F12</code>) สำหรับดูคำขอ <code>GET</code>/<code>POST</code>, Status Code, ข้อมูล JSON และขนาด Bytes แบบเรียลไทม์โดยไม่ต้องลงโปรแกรมเพิ่ม</li>' +
+              '<li><strong>JavaScript <code>fetch()</code>:</strong> คำสั่งในหน้าเว็บยุคใหม่ที่ช่วยให้เบราว์เซอร์ดึงข้อมูล JSON หรือส่งคำสั่งไปที่ ESP32 เบื้องหลังได้โดยไม่ต้องกด Refresh</li>' +
             '</ul>' +
           '</div>' +
         '</div>' +
@@ -843,7 +837,7 @@
             '<h4>แบบ RESTful API (ตอนที่ 2: ส่งเฉพาะ JSON)</h4>' +
             '<ul>' +
               '<li>ESP32 ส่งหน้า Dashboard ให้เบราว์เซอร์แค่ <strong>1 ครั้ง</strong> ตอนเปิดเว็บ จากนั้นเบราว์เซอร์ใช้ JavaScript <code>fetch()</code> ขอเฉพาะ JSON สั้นๆ เช่น <code>{"raw":2048,"voltage":1.65}</code> (~30 Bytes)</li>' +
-              '<li>แอปมือถือ, Postman, <code>curl.exe</code> หรือสคริปต์ Python สามารถคุยกับ API ชุดเดียวกันได้ทันทีโดยไม่ต้องแก้โค้ด HTML บน ESP32</li>' +
+              '<li>หน้าเว็บ Dashboard, เว็บจากเครื่องอื่น (ผ่าน Browser), แอปมือถือ หรือสคริปต์ Python สามารถคุยกับ API ชุดเดียวกันได้ทันทีโดยไม่ต้องแก้โค้ด HTML บน ESP32</li>' +
             '</ul>' +
           '</div>' +
         '</div>' +
@@ -900,19 +894,19 @@
       '<div class="card">' +
         '<div class="card-header">' +
           '<div>' +
-            '<span class="pill pill-purple">เครื่องมือทดสอบ &amp; Dashboard Frontend</span>' +
-            '<h3>รู้จักเครื่องมือทดสอบ, CORS และ JavaScript <code>fetch()</code></h3>' +
-            '<p class="card-desc">คำอธิบายภาษาคนสำหรับคำสั่ง JavaScript ในหน้า Dashboard และเครื่องมือตรวจสอบ API</p>' +
+            '<span class="pill pill-purple">เครื่องมือบน Browser &amp; Dashboard Frontend</span>' +
+            '<h3>รู้จักเครื่องมือตรวจสอบบน Browser, CORS และ JavaScript <code>fetch()</code></h3>' +
+            '<p class="card-desc">คำอธิบายภาษาคนสำหรับการตรวจสอบ API ผ่านเบราว์เซอร์ (F12), สิทธิ์ CORS และคำสั่ง JavaScript ในหน้า Dashboard</p>' +
           '</div>' +
         '</div>' +
         '<div class="grid-2">' +
           '<div class="concept-box">' +
-            '<h4>เครื่องมือทดสอบ API และความหมายของ CORS</h4>' +
+            '<h4>การตรวจสอบการทำงานผ่าน Browser (<code>F12 &rarr; Network</code>) และ <code>CORS</code></h4>' +
             '<ul>' +
-              '<li><strong>Postman:</strong> โปรแกรมหน้าตากราฟิกสำหรับเลือก Method (<code>GET</code>/<code>POST</code>), ใส่ URL, พิมพ์ JSON Body แล้วกด Send เพื่อดูผลลัพธ์ได้ทันที</li>' +
-              '<li><strong><code>curl.exe</code>:</strong> คำสั่งทดสอบ HTTP ผ่าน Terminal บน Windows — <strong>ต้องพิมพ์ <code>.exe</code> ต่อท้ายเสมอใน PowerShell</strong> เพราะคำว่า <code>curl</code> เฉยๆ ถูกตั้งเป็นชื่อย่อของคำสั่งอื่น (<code>Invoke-WebRequest</code>) ซึ่งไวยากรณ์ไม่เหมือนกัน</li>' +
-              '<li><strong>DevTools (F12 &rarr; Network):</strong> หน้าต่างตรวจสอบในเบราว์เซอร์ที่แอบดู Packet จริง, Status Code, Headers และเวลาตอบกลับของทุก Request ที่หน้าเว็บยิงออกไป</li>' +
-              '<li><strong>CORS (<code>Access-Control-Allow-Origin: *</code>):</strong> ปกติเบราว์เซอร์มีระบบความปลอดภัยห้ามเว็บหนึ่งแอบเรียก API ข้ามไปยัง IP/โดเมนอื่น; การใส่ Header นี้ในฝั่ง ESP32 คือการติดป้ายอนุญาตว่า <em>"เปิดรับคำขอจากทุกหน้าเว็บได้อย่างปลอดภัย"</em></li>' +
+              '<li><strong>ทำไม <code>F12 &rarr; Network &rarr; Fetch/XHR</code> ถึงครบจบในตัว:</strong> ไม่ต้องลงโปรแกรมเสริม เพียงกด <code>F12</code> เปิดแท็บ <strong>Network</strong> แล้วกรอง <strong>Fetch/XHR</strong> ก็ตรวจดูได้ทั้งคำขอ <code>GET</code>/<code>POST</code>, <code>Status 200</code>/<code>400</code>/<code>404</code>, ข้อมูล <strong>JSON Payload</strong> และขนาดเป็น <strong>Bytes</strong></li>' +
+              '<li><strong>ทดสอบ <code>GET</code> และ <code>404</code> ในช่อง URL ของ Browser ได้ทันที:</strong> พิมพ์ <code>http://&lt;ESP32_IP&gt;/api/sensor</code> หรือ <code>/api/led</code> เพื่ออ่านค่า JSON และลองพิมพ์ <code>/api/unknown</code> เพื่อดูการตอบ <code>404 Not Found</code></li>' +
+              '<li><strong>ทดสอบ <code>POST</code> ผ่านหน้าเว็บและ Console:</strong> กดปุ่มคุมไฟบน Dashboard เพื่อดูคำขอ <code>POST /api/led</code> ในแท็บ Network หรือลองรัน <code>fetch()</code> ในแท็บ <strong>Console</strong></li>' +
+              '<li><strong><code>CORS</code> (<code>Access-Control-Allow-Origin: *</code>):</strong> ป้ายอนุญาตจาก ESP32 ที่ทำให้เว็บ HTML/JS บนเครื่องอื่นสามารถเรียก <code>fetch(\'http://&lt;ESP32_IP&gt;/api/sensor\')</code> ข้ามเครื่องได้โดยไม่ถูกเบราว์เซอร์บล็อก</li>' +
             '</ul>' +
           '</div>' +
           '<div class="concept-box">' +
@@ -949,7 +943,7 @@
             '<p>เปรียบเหมือน <strong>พนักงานร้านกาแฟที่เอาขนมเข้าเตาอบ แล้วมายืนจ้องนาฬิกาจับเวลา 500 ms ไม่ขยับไปไหนเลย</strong></p>' +
             '<ul>' +
               '<li>ระหว่างที่ ESP32 ติดอยู่ใน <code>delay(500)</code> ซีพียูจะหยุดทำทุกอย่าง</li>' +
-              '<li><code>server.handleClient()</code> ไม่ถูกเรียก ลูกค้าที่กดปุ่มหน้าเว็บหรือยิง <code>curl.exe</code> เข้ามาจะรู้สึกว่าเว็บหน่วง ตอบช้า หรือหลุดการเชื่อมต่อ</li>' +
+              '<li><code>server.handleClient()</code> ไม่ถูกเรียก ลูกค้าที่กดปุ่มหน้าเว็บหรือดึงค่าจาก API เข้ามาจะรู้สึกว่าเว็บหน่วง ตอบช้า หรือหลุดการเชื่อมต่อ</li>' +
             '</ul>' +
           '</div>' +
           '<div class="concept-box">' +
@@ -967,7 +961,7 @@
         '<div class="callout callout-amber" style="margin-top: 12px;">' +
           '<strong>คำศัพท์สำคัญในการทดสอบประสิทธิภาพ:</strong> ' +
           '<strong>Latency (เวลาหน่วงในการรอตอบกลับ)</strong> คือระยะเวลานับตั้งแต่ Client ส่ง Request ไปจนถึงตอนได้รับ Response กลับมาจาก ESP32 (ยิ่งใช้ <code>delay()</code> นาน Latency ยิ่งพุ่งสูง); และ ' +
-          '<strong>Timeout (หมดเวลารอ)</strong> คืออาการที่ Client รอคำตอบนานเกินกำหนด (เช่น ESP32 ติด <code>delay()</code> ยาว) จนเบราว์เซอร์หรือ <code>curl.exe</code> ยอมแพ้และตัดการเชื่อมต่อพร้อมแจ้ง Error' +
+          '<strong>Timeout (หมดเวลารอ)</strong> คืออาการที่ Client รอคำตอบนานเกินกำหนด (เช่น ESP32 ติด <code>delay()</code> ยาว) จนเบราว์เซอร์หรือโปรแกรม Client ยอมแพ้และตัดการเชื่อมต่อพร้อมแจ้ง Error' +
         '</div>' +
       '</div>';
   }
@@ -976,15 +970,15 @@
     var root = document.getElementById("cs-root");
     if (!root) return;
 
-    var curlCardsHtml = [];
-    for (var i = 0; i < curlExamples.length; i++) {
-      var ex = curlExamples[i];
+    var browserTestCardsHtml = [];
+    for (var i = 0; i < browserTestExamples.length; i++) {
+      var ex = browserTestExamples[i];
       var badgeClass = ex.method === "POST" ? "pill-amber" : "pill-blue";
       var statusClass = ex.expectedStatus.indexOf("200") === 0
         ? "pill-green"
         : (ex.expectedStatus.indexOf("400") === 0 ? "pill-amber" : "pill-red");
 
-      curlCardsHtml.push(
+      browserTestCardsHtml.push(
         '<div class="concept-box">' +
           '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">' +
             '<strong>' + escapeHtml(ex.title) + '</strong>' +
@@ -995,8 +989,8 @@
           '</div>' +
           '<p style="margin:4px 0 8px; font-size:0.9rem; color:var(--text-muted);">' + escapeHtml(ex.desc) + '</p>' +
           '<div class="http-box" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">' +
-            '<code style="background:transparent; color:#e2e8f0; padding:0;">' + escapeHtml(ex.command) + '</code>' +
-            '<button type="button" class="btn btn-sm btn-outline js-copy-inline" data-copy-text="' + escapeHtml(ex.command) + '">คัดลอก</button>' +
+            '<code style="background:transparent; color:#e2e8f0; padding:0; word-break:break-all;">' + escapeHtml(ex.snippet) + '</code>' +
+            '<button type="button" class="btn btn-sm btn-outline js-copy-inline" style="flex-shrink:0;" data-copy-text="' + escapeHtml(ex.snippet) + '">คัดลอก</button>' +
           '</div>' +
         '</div>'
       );
@@ -1061,13 +1055,13 @@
       '<div class="card">' +
         '<div class="card-header">' +
           '<div>' +
-            '<span class="pill pill-purple">Windows Terminal Testing</span>' +
-            '<h3>คำสั่งทดสอบ REST API ด้วย <code>curl.exe</code> บน Windows</h3>' +
-            '<p class="card-desc">แทนที่ <code>&lt;ESP32_IP&gt;</code> ด้วยเลข IP ที่เห็นใน Serial Monitor (เช่น <code>192.168.1.45</code>) ก่อนรันคำสั่ง</p>' +
+            '<span class="pill pill-purple">Browser &amp; DevTools Testing</span>' +
+            '<h3>คู่มือทดสอบและตรวจสอบผ่าน Browser &amp; DevTools (<code>F12</code>)</h3>' +
+            '<p class="card-desc">แทนที่ <code>&lt;ESP32_IP&gt;</code> ด้วยเลข IP ที่เห็นใน Serial Monitor (เช่น <code>192.168.1.45</code>) ก่อนเปิดในเบราว์เซอร์หรือวางใน Console</p>' +
           '</div>' +
-          '<button type="button" class="btn btn-sm btn-primary js-copy-inline" data-copy-text="' + escapeHtml(curlScript) + '">คัดลอกทั้งหมด 5 คำสั่ง</button>' +
+          '<button type="button" class="btn btn-sm btn-primary js-copy-inline" data-copy-text="' + escapeHtml(browserTestScript) + '">คัดลอกชุดทดสอบทั้งหมด</button>' +
         '</div>' +
-        '<div class="stack-lg">' + curlCardsHtml.join("") + '</div>' +
+        '<div class="stack-lg">' + browserTestCardsHtml.join("") + '</div>' +
       '</div>' +
 
       '<div class="card">' +
@@ -1085,9 +1079,9 @@
             '<strong>วิธีแก้:</strong> ใน Library Manager ให้ติดตั้ง <strong>ArduinoJson</strong> (by Benoit Blanchon) <strong>เวอร์ชัน 7.0.0 ขึ้นไป</strong> และใช้ <code>JsonDocument</code> แทน' +
           '</div>' +
           '<div class="callout callout-amber">' +
-            '<strong>2. รัน <code>curl</code> ใน PowerShell แล้วขึ้น Error / ถาม Parameter</strong><br>' +
-            '<strong>สาเหตุ:</strong> ใน Windows PowerShell คำว่า <code>curl</code> ถูกตั้งเป็น Alias ของ <code>Invoke-WebRequest</code><br>' +
-            '<strong>วิธีแก้:</strong> ให้พิมพ์ <code>curl.exe</code> เต็มๆ เสมอ และใช้ <code>\\"</code> ครอบข้อความใน JSON body ตามตัวอย่างด้านบน' +
+            '<strong>2. ค่าบนหน้า Dashboard ไม่ยอมอัปเดต หรือกดปุ่มแล้วไฟไม่เปลี่ยน (ตรวจดูแท็บ <code>F12 &rarr; Network / Console</code>)</strong><br>' +
+            '<strong>สาเหตุ:</strong> คำสั่ง <code>fetch()</code> ล้มเหลว, ESP32 หลุด Wi-Fi/ค้าง, ส่ง JSON ผิดรูปแบบจนได้ <code>400</code> หรือเบราว์เซอร์จำหน้าเว็บเก่า (Cache)<br>' +
+            '<strong>วิธีแก้:</strong> กด <code>F12</code> เปิดแท็บ <strong>Network &rarr; Fetch/XHR</strong> ดูว่า <code>/api/sensor</code> หรือ <code>/api/led</code> ขึ้นสีแดง/รหัส <code>400</code> หรือไม่ และเช็ก Error ในแท็บ <strong>Console</strong> จากนั้นกด <code>Ctrl+F5</code>' +
           '</div>' +
           '<div class="callout callout-amber">' +
             '<strong>3. ได้ IP แล้ว แต่เปิดเบราว์เซอร์ไม่ได้ (หมุนค้าง / Timeout)</strong><br>' +
@@ -1158,8 +1152,8 @@
 
   Lab03Data.listing1Code = listing1Code;
   Lab03Data.listing2Code = listing2Code;
-  Lab03Data.curlExamples = curlExamples;
-  Lab03Data.curlScript = curlScript;
+  Lab03Data.browserTestExamples = browserTestExamples;
+  Lab03Data.browserTestScript = browserTestScript;
 
   Lab03Data.listing1Walkthrough = listing1Walkthrough;
   Lab03Data.listing2Walkthrough = listing2Walkthrough;

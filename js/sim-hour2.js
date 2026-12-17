@@ -91,7 +91,11 @@
       ".h2-bw-track { width: 100%; height: 22px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin: 6px 0; }",
       ".h2-bw-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; display: flex; align-items: center; padding-left: 10px; font-size: 0.75rem; font-family: var(--font-mono); font-weight: 700; color: #ffffff; }",
       ".h2-param-list { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 0.92rem; }",
-      ".h2-line-badge { font-family: var(--font-mono); font-size: 0.8rem; background: var(--primary-light); color: var(--primary); padding: 2px 8px; border-radius: 6px; font-weight: 700; }"
+      ".h2-line-badge { font-family: var(--font-mono); font-size: 0.8rem; background: var(--primary-light); color: var(--primary); padding: 2px 8px; border-radius: 6px; font-weight: 700; }",
+      ".h2-net-row { cursor: pointer; transition: background 0.12s ease; }",
+      ".h2-net-row:hover { background: #f1f5f9; }",
+      ".h2-net-row.selected { background: #e0f2fe; }",
+      ".h2-inspector-box { margin: 0; max-height: 220px; overflow-y: auto; }"
     ].join("\n");
     document.head.appendChild(style);
   }
@@ -287,6 +291,11 @@
       '    <p class="card-desc">ลองกดเลือกตัวอย่างด้านล่าง หรือแก้ข้อความ JSON ด้วยตัวเอง แล้วกด <strong>Parse ด้วย ArduinoJson v7</strong> เพื่อดูผลลัพธ์ทีละด่าน</p>',
       '  </div>',
       '</div>',
+      '<div class="callout callout-teal" style="margin-bottom:14px;">',
+      '  <strong>1. จุดประสงค์:</strong> เข้าใจเหตุผลที่ต้องทดสอบทั้ง JSON ที่ถูกต้องและผิดรูปแบบก่อนส่งให้ ESP32 &mdash; เพราะ 4 ด่านตรวจสอบในฟังก์ชัน <code>handlePostLed()</code> ทำหน้าที่เป็นด่านป้องกัน (Defensive Check) ปกป้องบอร์ดจากข้อมูลเสียด้วยการตอบ <code>400 Bad Request</code><br>',
+      '  <strong>2. วิธีทดลอง:</strong> กดสลับปุ่มตัวอย่างทั้ง 5 แบบด้านล่าง (หรือแก้ไขข้อความในช่อง Request Body เอง เช่น ลืมใส่เครื่องหมายคำพูดคู่ <code>"..."</code> หรือใส่โหมด <code>"turbo"</code>) แล้วกด <strong>Parse ด้วย ArduinoJson v7</strong><br>',
+      '  <strong>3. สิ่งที่สังเกตได้ / อธิบายผล:</strong> ข้อความที่มีช่องว่างอย่าง <code>{"mode": "blink"}</code> ผ่านได้ครบ 4 ด่าน (<code>200 OK</code>) ขณะที่ JSON ผิดไวยากรณ์, ชนิดข้อมูลไม่ใช่ string (<code>123</code>), หรือค่าไม่อยู่ใน Whitelist จะถูกบล็อกตั้งแต่ด่านที่ 2&ndash;4 พร้อมส่ง <code>400 Bad Request</code> กลับทันที',
+      '</div>',
       '<div class="h2-btn-row" id="h2-json-presets"></div>',
       '<div class="grid-2">',
       '  <div>',
@@ -390,7 +399,7 @@
   }
 
   // ---------------------------------------------------------------------------
-  // 2. #h2-esp32-sim : Virtual NodeMCU-32S Board + 3-in-1 REST API Client
+  // 2. #h2-esp32-sim : Virtual NodeMCU-32S Board + 2-Tab Browser REST API Client
   // ---------------------------------------------------------------------------
 
   var h2LedTimer = null;
@@ -452,21 +461,6 @@
 
   var HTML_DASHBOARD_BYTES = byteLengthUtf8(SIMULATED_HTML_DASHBOARD);
 
-  function buildCurlCommand(method, endpoint, bodyText) {
-    var cleanMethod = String(method || "GET").toUpperCase();
-    var cleanEndpoint = String(endpoint || "/api/sensor").trim();
-    if (cleanEndpoint.charAt(0) !== "/") {
-      cleanEndpoint = "/" + cleanEndpoint;
-    }
-    var url = "http://192.168.1.45" + cleanEndpoint;
-    if (cleanMethod === "GET") {
-      return "curl.exe -i " + url;
-    }
-    var compactBody = String(bodyText || "").replace(/\r?\n/g, " ").trim();
-    var escapedBody = compactBody.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-    return 'curl.exe -i -X POST ' + url + ' -H "Content-Type: application/json" -d "' + escapedBody + '"';
-  }
-
   function initEsp32Sim() {
     var root = document.getElementById("h2-esp32-sim");
     if (!root) return;
@@ -490,10 +484,9 @@
       dashRaw: 2048,
       dashVolt: 1.65,
       dashMode: "off",
-      postmanMethod: "POST",
-      postmanEndpoint: "/api/led",
-      postmanBody: '{"mode":"fast"}',
-      lastHttpExchange: null,
+      selectedNetId: null,
+      pinSelection: false,
+      urlBarPreview: "http://192.168.1.45/api/sensor",
       serialLogs: [
         "[WIFI] Connecting to YOUR_WIFI_NAME....",
         "[WIFI] Ready! Open http://192.168.1.45/"
@@ -505,10 +498,15 @@
     root.innerHTML = [
       '<div class="card-header">',
       '  <div>',
-      '    <span class="pill pill-teal">กิจกรรมที่ 2.2 &bull; ศูนย์จำลองบอร์ด NodeMCU-32S + REST API Playground</span>',
-      '    <h3>จำลอง ESP32 RESTful API Server และเครื่องมือทดสอบ 3-in-1</h3>',
-      '    <p class="card-desc">ทดลองปรับ <strong>Potentiometer (GPIO 34)</strong> และสั่งงาน <strong>Onboard LED (GPIO 2)</strong> ผ่านทั้ง Web Dashboard, Postman/curl และดูทราฟฟิกจริงใน DevTools Network</p>',
+      '    <span class="pill pill-teal">กิจกรรมที่ 2.2 &bull; ศูนย์จำลองบอร์ด NodeMCU-32S + Browser REST API Client</span>',
+      '    <h3>จำลอง ESP32 RESTful API Server และ Browser Client (Dashboard + DevTools)</h3>',
+      '    <p class="card-desc">ทดลองปรับ <strong>Potentiometer (GPIO 34)</strong> และสั่งงาน <strong>Onboard LED (GPIO 2)</strong> ผ่านหน้าเว็บ Dashboard แล้วตรวจสอบทราฟฟิกและแพ็กเก็ตจริงใน <strong>Browser DevTools (F12 &rarr; Network)</strong></p>',
       '  </div>',
+      '</div>',
+      '<div class="callout callout-teal" style="margin-bottom:14px;">',
+      '  <strong>1. จุดประสงค์:</strong> เห็นการทำงานประสานกันแบบ Real-time ระหว่างฮาร์ดแวร์ ESP32 (ADC + LED + Serial Monitor), หน้าเว็บ Dashboard ที่ใช้ <code>fetch()</code> และแท็บ Network ของเบราว์เซอร์<br>',
+      '  <strong>2. วิธีทดลอง:</strong> ในแท็บ <strong>1. หน้าเว็บ Dashboard</strong> ลองหมุน <strong>Potentiometer</strong> ทางซ้ายและกดปุ่มโหมด LED (<code>OFF / ON / BLINK / FAST</code>) จากนั้นสลับไปแท็บ <strong>2. Browser DevTools (F12 &rarr; Network)</strong> เพื่อคลิกดูแพ็กเก็ตแต่ละแถวและลองกดปุ่มจำลองเปิด URL ในช่อง Address Bar<br>',
+      '  <strong>3. สิ่งที่สังเกตได้ / อธิบายผล:</strong> หน้าเว็บอัปเดตตัวเลขทุก 1 วินาทีผ่าน <code>GET /api/sensor</code> (~27 B) โดยหน้าไม่กระพริบ ประหยัดแบนด์วิดท์กว่าการโหลด HTML ทั้งหน้า (~1,840 B) ถึง ~98&ndash;99% และคำขอ API ทุกตัวมี Header <code>Access-Control-Allow-Origin: *</code>',
       '</div>',
       '<div class="grid-1-2">',
       '  <div class="esp-board">',
@@ -556,12 +554,10 @@
       '  </div>',
       '  <div>',
       '    <div class="subtab-bar" id="h2-client-subtabs">',
-      '      <button type="button" class="btn btn-sm active-toggle" data-subtab="dashboard">1. Web Dashboard (GET /)</button>',
-      '      <button type="button" class="btn btn-sm btn-outline" data-subtab="postman">2. Postman / curl.exe Tester</button>',
-      '      <button type="button" class="btn btn-sm btn-outline" data-subtab="network">3. DevTools Network (F12) <span id="h2-net-count-badge" class="pill pill-blue" style="margin-left:4px;">0</span></button>',
+      '      <button type="button" class="btn btn-sm active-toggle" data-subtab="dashboard">1. หน้าเว็บ Dashboard (GET /)</button>',
+      '      <button type="button" class="btn btn-sm btn-outline" data-subtab="network">2. Browser DevTools (F12 &rarr; Network) <span id="h2-net-count-badge" class="pill pill-blue" style="margin-left:4px;">0</span></button>',
       '    </div>',
       '    <div id="h2-subtab-dashboard"></div>',
-      '    <div id="h2-subtab-postman" style="display:none;"></div>',
       '    <div id="h2-subtab-network" style="display:none;"></div>',
       '  </div>',
       '</div>'
@@ -580,7 +576,6 @@
     var netCountBadgeEl = document.getElementById("h2-net-count-badge");
 
     var dashPaneEl = document.getElementById("h2-subtab-dashboard");
-    var postmanPaneEl = document.getElementById("h2-subtab-postman");
     var networkPaneEl = document.getElementById("h2-subtab-network");
 
     function pushSerial(line) {
@@ -715,23 +710,6 @@
         pushSerial("[404]  (" + source + ") " + cleanMethod + " " + cleanUri + " -> 404 Not Found");
       }
 
-      var sizeBytes = byteLengthUtf8(bodyOut);
-      state.networkLogs.push({
-        id: state.nextReqId++,
-        source: source,
-        method: cleanMethod,
-        endpoint: cleanUri,
-        status: statusCode,
-        statusText: statusText,
-        contentType: contentType,
-        size: sizeBytes,
-        body: bodyOut
-      });
-      if (state.networkLogs.length > 100) {
-        state.networkLogs = state.networkLogs.slice(state.networkLogs.length - 100);
-      }
-      netCountBadgeEl.textContent = String(state.networkLogs.length);
-
       var reqLines = [cleanMethod + " " + cleanUri + " HTTP/1.1", "Host: 192.168.1.45"];
       if (cleanMethod === "POST") {
         reqLines.push("Content-Type: application/json");
@@ -741,15 +719,45 @@
       }
 
       var resLines = ["HTTP/1.1 " + statusCode + " " + statusText].concat(headersOut).concat(["", bodyOut]);
+      var rawReqStr = reqLines.join("\n");
+      var rawResStr = resLines.join("\n");
 
-      return {
+      var sizeBytes = byteLengthUtf8(bodyOut);
+      var newId = state.nextReqId++;
+      state.networkLogs.push({
+        id: newId,
+        source: source,
+        method: cleanMethod,
+        endpoint: cleanUri,
         status: statusCode,
         statusText: statusText,
         contentType: contentType,
         size: sizeBytes,
         body: bodyOut,
-        rawRequest: reqLines.join("\n"),
-        rawResponse: resLines.join("\n")
+        rawRequest: rawReqStr,
+        rawResponse: rawResStr
+      });
+      if (state.networkLogs.length > 100) {
+        state.networkLogs = state.networkLogs.slice(state.networkLogs.length - 100);
+      }
+      netCountBadgeEl.textContent = String(state.networkLogs.length);
+
+      if (source === "URL Bar" || cleanMethod === "POST" || cleanUri === "/") {
+        state.pinSelection = false;
+        state.selectedNetId = newId;
+      } else if (!state.pinSelection && state.selectedNetId == null) {
+        state.selectedNetId = newId;
+      }
+
+      return {
+        id: newId,
+        status: statusCode,
+        statusText: statusText,
+        contentType: contentType,
+        size: sizeBytes,
+        body: bodyOut,
+        rawRequest: rawReqStr,
+        rawResponse: rawResStr
       };
     }
 
@@ -831,8 +839,8 @@
       if (modeEl) modeEl.textContent = state.dashMode.toUpperCase();
     }
 
-    function dashLoadSensor() {
-      var res = handleApiRequest("Dashboard", "GET", "/api/sensor", "");
+    function dashLoadSensor(isPoll) {
+      var res = handleApiRequest(isPoll ? "Dashboard (Poll)" : "Dashboard", "GET", "/api/sensor", "");
       if (res.status === 200) {
         var data = JSON.parse(res.body);
         state.dashRaw = data.raw;
@@ -850,159 +858,34 @@
       }
     }
 
-    // --- Subtab 2: Postman / curl.exe Tester ---
-    var POSTMAN_BODY_PRESETS = [
-      { label: '{"mode":"fast"}', body: '{"mode":"fast"}' },
-      { label: '{"mode":"blink"}', body: '{"mode":"blink"}' },
-      { label: '{"mode":"on"}', body: '{"mode":"on"}' },
-      { label: '{"mode":"off"}', body: '{"mode":"off"}' },
-      { label: '{"mode":"turbo"} (400)', body: '{"mode":"turbo"}' },
-      { label: '{mode:"on"} (400)', body: '{mode: "on"}' }
-    ];
-
-    function renderPostmanPane() {
-      var isPost = state.postmanMethod === "POST";
-      var curlCmd = buildCurlCommand(state.postmanMethod, state.postmanEndpoint, state.postmanBody);
-
-      var exchange = state.lastHttpExchange;
-      var statusBadge = "";
-      if (exchange) {
-        var badgeCls = exchange.status === 200 ? "pill-green" : (exchange.status === 400 ? "pill-amber" : "pill-red");
-        statusBadge = '<span class="pill ' + badgeCls + '">' + exchange.status + " " + escapeHtml(exchange.statusText) + " (" + exchange.size + " B)</span>";
+    // --- Subtab 2: Browser DevTools (F12 -> Network) ---
+    function findNetworkEntryById(id) {
+      for (var i = 0; i < state.networkLogs.length; i++) {
+        if (state.networkLogs[i].id === id) return state.networkLogs[i];
       }
-
-      var bodyPresetHtml = POSTMAN_BODY_PRESETS.map(function (p) {
-        return '<button type="button" class="btn btn-sm btn-outline" data-pm-body="' + escapeHtml(p.body) + '">' + escapeHtml(p.label) + "</button>";
-      }).join("");
-
-      postmanPaneEl.innerHTML = [
-        '<div class="concept-box">',
-        '  <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">',
-        '    <select id="h2-pm-method" class="h2-select">',
-        '      <option value="GET"' + (!isPost ? " selected" : "") + '>GET</option>',
-        '      <option value="POST"' + (isPost ? " selected" : "") + '>POST</option>',
-        '    </select>',
-        '    <input id="h2-pm-endpoint" class="h2-input" style="flex:1;min-width:160px;" type="text" value="' + escapeHtml(state.postmanEndpoint) + '" placeholder="/api/sensor หรือ /api/led">',
-        '    <button type="button" class="btn btn-primary" id="h2-pm-send">Send Request</button>',
-        '  </div>',
-        '  <div class="h2-btn-row" id="h2-pm-quick-ep" style="margin-bottom:10px;">',
-        '    <span style="font-size:0.82rem;color:var(--text-muted);">ทางลัด:</span>',
-        '    <button type="button" class="btn btn-sm btn-outline" data-pm-ep="/api/sensor" data-pm-m="GET">GET /api/sensor</button>',
-        '    <button type="button" class="btn btn-sm btn-outline" data-pm-ep="/api/led" data-pm-m="GET">GET /api/led</button>',
-        '    <button type="button" class="btn btn-sm btn-outline" data-pm-ep="/api/led" data-pm-m="POST">POST /api/led</button>',
-        '    <button type="button" class="btn btn-sm btn-outline" data-pm-ep="/api/unknown" data-pm-m="GET">GET /api/unknown (404)</button>',
-        '  </div>',
-        '  <div style="margin-bottom:10px;">',
-        '    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-wrap:wrap;gap:6px;">',
-        '      <label for="h2-pm-body" style="font-weight:700;font-size:0.88rem;">JSON Body ' + (isPost ? "(สำหรับ POST)" : "(ปิดใช้งานเมื่อเลือก GET)") + "</label>",
-        '    </div>',
-        '    <textarea id="h2-pm-body" class="h2-textarea" style="min-height:66px;" spellcheck="false"' + (isPost ? "" : " disabled") + ">" + escapeHtml(state.postmanBody) + "</textarea>",
-        (isPost ? '    <div class="h2-btn-row" id="h2-pm-body-presets" style="margin-top:8px;margin-bottom:0;">' + bodyPresetHtml + "</div>" : ""),
-        '  </div>',
-        '  <div style="margin-bottom:10px;">',
-        '    <div style="font-weight:700;font-size:0.84rem;margin-bottom:4px;">คำสั่ง Windows <code>curl.exe</code> เทียบเท่า (ใช้ใน PowerShell/CMD ได้ทันที):</div>',
-        '    <div class="http-box" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">',
-        '      <code id="h2-pm-curl-text" style="background:transparent;color:#93c5fd;padding:0;word-break:break-all;">' + escapeHtml(curlCmd) + "</code>",
-        '      <button type="button" class="btn btn-sm btn-outline" id="h2-pm-copy-curl" style="flex-shrink:0;">Copy</button>',
-        '    </div>',
-        '    <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px;line-height:1.45;">',
-        '      <strong>คำอธิบาย Flag:</strong> <code>-i</code> แสดง Headers, <code>-X POST</code> ระบุ Method, <code>-H</code> แนบ Header, <code>-d</code> แนบข้อมูล, <code>\\"</code> สำหรับเครื่องหมายคำพูดบน Windows &bull; บน PowerShell ต้องใช้ <code>curl.exe</code> (เพราะ <code>curl</code> เฉยๆ จะไปเรียก <code>Invoke-WebRequest</code> แทน)',
-        '    </div>',
-        '  </div>',
-        '  <div class="grid-2">',
-        '    <div>',
-        '      <div style="font-weight:700;font-size:0.84rem;color:var(--primary);margin-bottom:4px;">HTTP Request ที่ส่งออกไป</div>',
-        '      <pre class="http-box" style="margin:0;min-height:110px;">' + escapeHtml(exchange ? exchange.rawRequest : "กด Send Request เพื่อดู HTTP Request ดิบ") + "</pre>",
-        '    </div>',
-        '    <div>',
-        '      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap;">',
-        '        <span style="font-weight:700;font-size:0.84rem;color:var(--teal);">HTTP Response จาก ESP32</span>',
-        '        ' + statusBadge,
-        '      </div>',
-        '      <pre class="http-box" style="margin:0;min-height:110px;">' + escapeHtml(exchange ? exchange.rawResponse : "กด Send Request เพื่อดู HTTP Response จากบอร์ดจำลอง") + "</pre>",
-        '      <div style="font-size:0.76rem;color:var(--text-muted);margin-top:4px;">',
-        '        <strong>CORS:</strong> Header <code>Access-Control-Allow-Origin: *</code> อนุญาตให้เว็บหรือแอปจากแหล่งอื่นเรียก API ของ ESP32 ได้โดยไม่ถูกเบราว์เซอร์บล็อก',
-        '      </div>',
-        '    </div>',
-        '  </div>',
-        '</div>'
-      ].join("");
-
-      var methodEl = document.getElementById("h2-pm-method");
-      var endpointEl = document.getElementById("h2-pm-endpoint");
-      var bodyEl = document.getElementById("h2-pm-body");
-      var sendBtn = document.getElementById("h2-pm-send");
-      var quickEpWrap = document.getElementById("h2-pm-quick-ep");
-      var bodyPresetsWrap = document.getElementById("h2-pm-body-presets");
-      var curlTextEl = document.getElementById("h2-pm-curl-text");
-      var copyCurlBtn = document.getElementById("h2-pm-copy-curl");
-
-      function syncCurlPreview() {
-        curlTextEl.textContent = buildCurlCommand(state.postmanMethod, state.postmanEndpoint, state.postmanBody);
-      }
-
-      methodEl.addEventListener("change", function () {
-        state.postmanMethod = methodEl.value;
-        renderPostmanPane();
-      });
-
-      endpointEl.addEventListener("input", function () {
-        state.postmanEndpoint = endpointEl.value;
-        syncCurlPreview();
-      });
-
-      if (bodyEl) {
-        bodyEl.addEventListener("input", function () {
-          state.postmanBody = bodyEl.value;
-          syncCurlPreview();
-        });
-      }
-
-      quickEpWrap.addEventListener("click", function (e) {
-        var btn = e.target.closest("button[data-pm-ep]");
-        if (!btn) return;
-        state.postmanEndpoint = btn.getAttribute("data-pm-ep");
-        state.postmanMethod = btn.getAttribute("data-pm-m");
-        renderPostmanPane();
-      });
-
-      if (bodyPresetsWrap) {
-        bodyPresetsWrap.addEventListener("click", function (e) {
-          var btn = e.target.closest("button[data-pm-body]");
-          if (!btn) return;
-          state.postmanBody = btn.getAttribute("data-pm-body");
-          renderPostmanPane();
-        });
-      }
-
-      copyCurlBtn.addEventListener("click", function () {
-        copyWithFeedback(buildCurlCommand(state.postmanMethod, state.postmanEndpoint, state.postmanBody), copyCurlBtn);
-      });
-
-      sendBtn.addEventListener("click", function () {
-        state.lastHttpExchange = handleApiRequest(
-          "Postman",
-          state.postmanMethod,
-          state.postmanEndpoint,
-          state.postmanMethod === "POST" ? state.postmanBody : ""
-        );
-        renderDashboardPane();
-        renderPostmanPane();
-        renderNetworkPane();
-      });
+      return null;
     }
 
-    // --- Subtab 3: DevTools Network Tab (F12) ---
     function renderNetworkPane() {
       if (state.activeTab !== "network") {
         netCountBadgeEl.textContent = String(state.networkLogs.length);
         return;
       }
 
+      var prevTableScroll = networkPaneEl.querySelector(".h2-net-scroll");
+      var savedScrollTop = prevTableScroll ? prevTableScroll.scrollTop : 0;
+
+      var selectedItem = state.selectedNetId != null ? findNetworkEntryById(state.selectedNetId) : null;
+      if (!selectedItem && state.networkLogs.length > 0) {
+        selectedItem = state.networkLogs[state.networkLogs.length - 1];
+        state.selectedNetId = selectedItem.id;
+      }
+
       var rowsHtml = state.networkLogs.slice().reverse().map(function (item) {
         var pillCls = item.status === 200 ? "pill-green" : (item.status === 400 ? "pill-amber" : "pill-red");
+        var isSel = selectedItem && item.id === selectedItem.id;
         return [
-          "<tr>",
+          '<tr class="h2-net-row' + (isSel ? " selected" : "") + '" data-net-id="' + item.id + '">',
           "  <td>" + item.id + "</td>",
           '  <td><span class="pill ' + (item.method === "POST" ? "pill-amber" : "pill-blue") + '">' + escapeHtml(item.method) + "</span></td>",
           '  <td class="mono">' + escapeHtml(item.endpoint) + ' <small style="color:var(--text-muted);">(' + escapeHtml(item.source) + ")</small></td>",
@@ -1014,31 +897,78 @@
       }).join("");
 
       if (!rowsHtml) {
-        rowsHtml = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);">ยังไม่มีรายการ Request — ลองสลับไปกดปุ่มใน Web Dashboard หรือ Postman Tester</td></tr>';
+        rowsHtml = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);">ยังไม่มีรายการ Request &mdash; ลองสลับไปกดปุ่มในหน้าเว็บ Dashboard หรือกดปุ่มจำลองเปิด URL ด้านบน</td></tr>';
+      }
+
+      var inspectorBadge = "";
+      if (selectedItem) {
+        var inspPillCls = selectedItem.status === 200 ? "pill-green" : (selectedItem.status === 400 ? "pill-amber" : "pill-red");
+        inspectorBadge = '<span class="pill ' + inspPillCls + '">#' + selectedItem.id + " &bull; " + escapeHtml(selectedItem.method) + " " + escapeHtml(selectedItem.endpoint) + " &rarr; " + selectedItem.status + " " + escapeHtml(selectedItem.statusText) + "</span>";
       }
 
       var sampleJsonBytes = byteLengthUtf8(JSON.stringify({ raw: state.potRaw, voltage: Math.round((state.potRaw * (3.3 / 4095.0)) * 100) / 100 }));
       var savedPct = Math.round(((HTML_DASHBOARD_BYTES - sampleJsonBytes) / HTML_DASHBOARD_BYTES) * 100);
       var jsonBarPct = Math.max(3, Math.round((sampleJsonBytes / HTML_DASHBOARD_BYTES) * 100));
 
+      var apiReqCount = 0;
+      var apiBytesTotal = 0;
+      for (var k = 0; k < state.networkLogs.length; k++) {
+        if (state.networkLogs[k].endpoint.indexOf("/api/") === 0) {
+          apiReqCount += 1;
+          apiBytesTotal += state.networkLogs[k].size;
+        }
+      }
+      var equivalentHtmlBytes = apiReqCount * HTML_DASHBOARD_BYTES;
+      var dynamicTakeaway = apiReqCount > 0
+        ? "ตอนนี้เบราว์เซอร์ยิง API ไปแล้ว <strong>" + apiReqCount + " ครั้ง</strong> ใช้ข้อมูลรวมเพียง <strong>" + apiBytesTotal.toLocaleString() + " B</strong> (เทียบกับการรีโหลดหน้า HTML ทั้งหน้า " + apiReqCount + " ครั้งที่จะกินถึง <strong>~" + (equivalentHtmlBytes / 1024).toFixed(1) + " KB</strong>)"
+        : "ถ้าดึงข้อมูลทุก 1 วินาทีเป็นเวลา 1 นาที (60 ครั้ง): โหลด HTML ใหม่ทั้งหน้าใช้ ~" + ((HTML_DASHBOARD_BYTES * 60) / 1024).toFixed(1) + " KB แต่ REST API JSON ใช้เพียง ~" + ((sampleJsonBytes * 60) / 1024).toFixed(1) + " KB!";
+
       networkPaneEl.innerHTML = [
         '<div class="concept-box">',
-        '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">',
+        '  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">',
         '    <div>',
-        '      <strong>DevTools Network Log (จำลองแท็บ Network เมื่อกด F12)</strong>',
-        '      <div style="font-size:0.82rem;color:var(--text-muted);">บันทึกทุก Request จากทั้ง Web Dashboard (Auto-Poll / ปุ่ม LED) และ Postman Tester</div>',
-        '      <div style="font-size:0.78rem;color:var(--primary);margin-top:2px;">ทิปใช้งานจริง: บน Chrome/Edge จริง กด <code>F12</code> (หรือคลิกขวา &rarr; Inspect) &rarr; แท็บ <strong>Network</strong> &rarr; กรอง <strong>Fetch/XHR</strong></div>',
+        '      <strong>Browser DevTools (F12 &rarr; Network)</strong>',
+        '      <div style="font-size:0.82rem;color:var(--text-muted);">บันทึกทุก Request จากหน้าเว็บ Dashboard (Auto-Poll / ปุ่ม LED) และการพิมพ์เปิด URL ในเบราว์เซอร์</div>',
+        '      <div style="font-size:0.78rem;color:var(--primary);margin-top:2px;">ทิปใช้งานจริง: บน Chrome/Edge กด <code>F12</code> (หรือคลิกขวา &rarr; Inspect) &rarr; แท็บ <strong>Network</strong> &rarr; กรอง <strong>Fetch/XHR</strong></div>',
         '    </div>',
         '    <div style="display:flex;gap:6px;flex-wrap:wrap;">',
-        '      <button type="button" class="btn btn-sm btn-outline" id="h2-net-sim-html">จำลอง GET / (HTML)</button>',
+        '      <button type="button" class="btn btn-sm btn-outline" id="h2-net-sim-html">จำลองเปิด / (GET 200 HTML)</button>',
         '      <button type="button" class="btn btn-sm btn-danger" id="h2-net-clear">Clear Log</button>',
         '    </div>',
+        '  </div>',
+        '  <div class="browser-bar" style="border-radius:8px;margin-bottom:8px;flex-wrap:wrap;">',
+        '    <span style="font-size:0.78rem;font-weight:700;color:var(--primary);">Address Bar:</span>',
+        '    <div class="browser-url" id="h2-net-url-preview" style="flex:1;min-width:180px;">' + escapeHtml(state.urlBarPreview) + "</div>",
+        '  </div>',
+        '  <div class="h2-btn-row" style="margin-bottom:10px;">',
+        '    <button type="button" class="btn btn-sm btn-outline" id="h2-net-sim-sensor">จำลองเปิด /api/sensor ในช่อง URL (GET 200)</button>',
+        '    <button type="button" class="btn btn-sm btn-outline" id="h2-net-sim-led">จำลองเปิด /api/led ในช่อง URL (GET 200)</button>',
+        '    <button type="button" class="btn btn-sm btn-outline" id="h2-net-sim-404">จำลองพิมพ์ /api/unknown ในช่อง URL (GET 404)</button>',
         '  </div>',
         '  <div class="h2-net-scroll">',
         '    <table class="data-table">',
         '      <thead><tr><th>#</th><th>Method</th><th>Endpoint</th><th>Status</th><th>Content-Type</th><th>Size (B)</th></tr></thead>',
-        '      <tbody>' + rowsHtml + "</tbody>",
+        '      <tbody id="h2-net-tbody">' + rowsHtml + "</tbody>",
         '    </table>',
+        '  </div>',
+        '  <div style="margin-top:12px;">',
+        '    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">',
+        '      <strong style="font-size:0.88rem;">Packet Inspector (คลิกแถวในตารางเพื่อตรวจ Headers &amp; Body)</strong>',
+        '      ' + inspectorBadge,
+        '    </div>',
+        '    <div class="grid-2">',
+        '      <div>',
+        '        <div style="font-weight:700;font-size:0.8rem;color:var(--primary);margin-bottom:4px;">HTTP Request</div>',
+        '        <pre class="http-box h2-inspector-box">' + escapeHtml(selectedItem ? selectedItem.rawRequest : "ยังไม่มี Request ที่เลือก") + "</pre>",
+        '      </div>',
+        '      <div>',
+        '        <div style="font-weight:700;font-size:0.8rem;color:var(--teal);margin-bottom:4px;">HTTP Response (Headers + Body)</div>',
+        '        <pre class="http-box h2-inspector-box">' + escapeHtml(selectedItem ? selectedItem.rawResponse : "ยังไม่มี Response ที่เลือก") + "</pre>",
+        '      </div>',
+        '    </div>',
+        '    <div style="font-size:0.76rem;color:var(--text-muted);margin-top:4px;">',
+        '      <strong>CORS Header:</strong> <code>Access-Control-Allow-Origin: *</code> อนุญาตให้เว็บเบราว์เซอร์หรือเว็บแอปจาก Origin อื่นเรียก API ของ ESP32 ได้โดยไม่ถูกบล็อก',
+        '    </div>',
         '  </div>',
         '  <div class="callout callout-teal" style="margin-top:12px;">',
         '    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">',
@@ -1049,22 +979,57 @@
         '    <div class="h2-bw-track"><div class="h2-bw-fill" style="width:100%;background:var(--amber);">' + HTML_DASHBOARD_BYTES + " B</div></div>",
         '    <div style="font-size:0.84rem;"><code>GET /api/sensor</code> (ส่งเฉพาะข้อมูล JSON): <strong>~' + sampleJsonBytes + " B</strong></div>",
         '    <div class="h2-bw-track"><div class="h2-bw-fill" style="width:' + jsonBarPct + '%;background:var(--teal);min-width:54px;">' + sampleJsonBytes + " B</div></div>",
-        '    <div style="font-size:0.82rem;color:var(--text-muted);margin-top:4px;">',
-        '      ถ้าดึงข้อมูลทุก 1 วินาทีเป็นเวลา 1 นาที (60 ครั้ง): โหลด HTML ใหม่ทั้งหน้าใช้ ~' + ((HTML_DASHBOARD_BYTES * 60) / 1024).toFixed(1) + ' KB แต่ REST API JSON ใช้เพียง ~' + ((sampleJsonBytes * 60) / 1024).toFixed(1) + " KB!",
-        '    </div>',
+        '    <div style="font-size:0.82rem;color:var(--text-muted);margin-top:4px;">' + dynamicTakeaway + "</div>",
         '  </div>',
         '</div>'
       ].join("");
 
+      var newTableScroll = networkPaneEl.querySelector(".h2-net-scroll");
+      if (newTableScroll && savedScrollTop > 0) {
+        newTableScroll.scrollTop = savedScrollTop;
+      }
+
       document.getElementById("h2-net-clear").addEventListener("click", function () {
         state.networkLogs = [];
         state.nextReqId = 1;
+        state.selectedNetId = null;
+        state.pinSelection = false;
         renderNetworkPane();
       });
 
       document.getElementById("h2-net-sim-html").addEventListener("click", function () {
-        handleApiRequest("Browser", "GET", "/", "");
+        state.urlBarPreview = "http://192.168.1.45/";
+        handleApiRequest("URL Bar", "GET", "/", "");
         renderNetworkPane();
+      });
+
+      document.getElementById("h2-net-sim-sensor").addEventListener("click", function () {
+        state.urlBarPreview = "http://192.168.1.45/api/sensor";
+        handleApiRequest("URL Bar", "GET", "/api/sensor", "");
+        renderNetworkPane();
+      });
+
+      document.getElementById("h2-net-sim-led").addEventListener("click", function () {
+        state.urlBarPreview = "http://192.168.1.45/api/led";
+        handleApiRequest("URL Bar", "GET", "/api/led", "");
+        renderNetworkPane();
+      });
+
+      document.getElementById("h2-net-sim-404").addEventListener("click", function () {
+        state.urlBarPreview = "http://192.168.1.45/api/unknown";
+        handleApiRequest("URL Bar", "GET", "/api/unknown", "");
+        renderNetworkPane();
+      });
+
+      document.getElementById("h2-net-tbody").addEventListener("click", function (e) {
+        var row = e.target.closest("tr[data-net-id]");
+        if (!row) return;
+        var netId = parseInt(row.getAttribute("data-net-id"), 10);
+        if (!isNaN(netId)) {
+          state.selectedNetId = netId;
+          state.pinSelection = true;
+          renderNetworkPane();
+        }
       });
     }
 
@@ -1082,11 +1047,9 @@
         }
       }
       dashPaneEl.style.display = tabKey === "dashboard" ? "block" : "none";
-      postmanPaneEl.style.display = tabKey === "postman" ? "block" : "none";
       networkPaneEl.style.display = tabKey === "network" ? "block" : "none";
 
       if (tabKey === "dashboard") renderDashboardPane();
-      if (tabKey === "postman") renderPostmanPane();
       if (tabKey === "network") renderNetworkPane();
     }
 
@@ -1125,7 +1088,7 @@
       if (!state.autoPoll) return;
       var hour2Panel = document.getElementById("panel-hour2");
       if (hour2Panel && !hour2Panel.classList.contains("active")) return;
-      dashLoadSensor();
+      dashLoadSensor(true);
       if (state.activeTab === "network") {
         renderNetworkPane();
       }

@@ -160,6 +160,11 @@
       '    <p class="card-desc">ลองกดปุ่มคำสั่งด้านล่างเพื่อดูการวิ่งของแพ็กเก็ต <strong>Request &rarr; Response</strong> พร้อมคำอธิบายแบบร้านอาหารเทียบกับภาษาเทคนิค</p>',
       '  </div>',
       '</div>',
+      '<div class="callout callout-teal" style="margin-bottom:14px;">',
+      '  <strong>1. จุดประสงค์:</strong> เห็นภาพลำดับการสื่อสารแบบ Request &rarr; Response ระหว่าง Client (เบราว์เซอร์) กับ Server (ESP32) ผ่านการเปรียบเทียบกับร้านอาหาร<br>',
+      '  <strong>2. วิธีทดลอง:</strong> กดสลับปุ่มสถานการณ์ทั้ง 3 แบบด้านล่าง (<code>GET /</code>, <code>GET /pizza</code>, <code>POST /api/led</code>) แล้วสังเกตการวิ่งของแพ็กเก็ตและข้อความทางขวา<br>',
+      '  <strong>3. สิ่งที่สังเกตได้ / อธิบายผล:</strong> เส้นทางที่ลงทะเบียนไว้จะตอบ <code>200 OK</code>, เส้นทางที่ไม่มีจะตอบ <code>404 Not Found</code> และคำสั่ง <code>POST</code> จะแนบข้อมูลไปในส่วน Body ด้วย',
+      '</div>',
       '<div class="h1-badge-row" id="h1-analogy-btns"></div>',
       '<div class="packet-stage">',
       '  <div class="packet-node">Client<br><small style="font-weight:400;color:var(--text-muted)">ลูกค้า / เบราว์เซอร์</small></div>',
@@ -205,7 +210,12 @@
         '</div>'
       ].join("");
 
-      takeawayEl.innerHTML = "<strong>สรุปหลักคิด:</strong> " + sc.takeaway;
+      takeawayEl.innerHTML =
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">' +
+          '<strong>อธิบายผลสถานการณ์ที่เลือก (' + escapeHtml(sc.reqDot) + '):</strong>' +
+          '<span class="pill ' + sc.pillClass + '">' + escapeHtml(sc.statusBadge) + '</span>' +
+        '</div>' +
+        '<div>' + sc.takeaway + '</div>';
 
       if (animate) {
         triggerPacketAnimation(reqDot, resDot, animTimers, sc.reqDot, sc.resDot);
@@ -255,14 +265,14 @@
       title: "HTTP Version (เวอร์ชันโปรโตคอล)",
       badge: "Request Line &bull; ส่วนที่ 3",
       meaning: "ระบุเวอร์ชันมาตรฐานของข้อความ HTTP ที่คุยกัน ซึ่งในงาน Embedded/IoT นิยมใช้ <code>HTTP/1.1</code> เพราะเบา เรียบง่าย และรองรับ Header มาตรฐานครบ",
-      why: "ทำให้ทั้งเบราว์เซอร์, Postman, curl และไลบรารี <code>WebServer</code> บน ESP32 เข้าใจรูปแบบ Header และ Body ตรงกัน",
+      why: "ทำให้ทั้งเบราว์เซอร์ (Chrome/Edge), สคริปต์ <code>fetch()</code>, แอปมือถือ และไลบรารี <code>WebServer</code> บน ESP32 เข้าใจรูปแบบ Header และ Body ตรงกัน",
       exampleGet: "<code>HTTP/1.1</code> &rarr; มาตรฐานสากลของเว็บและ ESP32 WebServer",
       examplePost: "<code>HTTP/1.1</code> &rarr; รองรับการส่ง <code>Content-Length</code> และ JSON Body"
     },
     req_headers: {
       title: "Request Headers (ข้อมูลกำกับคำขอ)",
       badge: "HTTP Request &bull; ส่วนหัว",
-      meaning: "คู่ของ <code>ชื่อ: ค่า</code> ที่แนบข้อมูลเมตาไปบอก Server เช่น <code>Host</code> (IP ปลายทาง), <code>User-Agent</code> (บอกว่าโปรแกรมใดส่งมา เช่น เบราว์เซอร์หรือ curl.exe), <code>Accept</code> (บอกว่าอยากได้ผลลัพธ์ชนิดใด เช่น <code>text/html</code>), <code>Content-Type</code> (ชนิดข้อมูลใน Body) และ <code>Content-Length</code> (ขนาดกี่ไบต์)",
+      meaning: "คู่ของ <code>ชื่อ: ค่า</code> ที่แนบข้อมูลเมตาไปบอก Server เช่น <code>Host</code> (IP ปลายทาง), <code>User-Agent</code> (บอกว่าโปรแกรมใดส่งมา เช่น เบราว์เซอร์ Chrome/Edge), <code>Accept</code> (บอกว่าอยากได้ผลลัพธ์ชนิดใด เช่น <code>text/html</code>), <code>Content-Type</code> (ชนิดข้อมูลใน Body) และ <code>Content-Length</code> (ขนาดกี่ไบต์)",
       why: "สำคัญมากเวลาส่ง <code>POST</code>! ถ้าลืมใส่ <code>Content-Type: application/json</code> บางระบบหรือ Server อาจตีความข้อมูลผิดพลาดได้ ส่วน <code>User-Agent</code> และ <code>Accept</code> ช่วยให้ Server รู้ว่าผู้ขอเป็นเบราว์เซอร์หรือโปรแกรมอื่น",
       exampleGet: "<code>Host: 192.168.1.45</code>, <code>User-Agent: Mozilla/5.0</code>, <code>Accept: text/html</code>",
       examplePost: "<code>Content-Type: application/json</code> บอก ESP32 ว่าข้อมูลใน Body เป็นรูปแบบ JSON"
@@ -279,7 +289,7 @@
       title: "Status Code 200 OK (รหัสสถานะคำตอบ)",
       badge: "HTTP Response &bull; Status Line",
       meaning: "ตัวเลข 3 หลักที่ Server ตอบกลับมาในบรรทัดแรกของ Response เพื่อบอกว่า <em>\"คำขอนี้สำเร็จหรือพังตรงไหน\"</em> โดย <code>200 OK</code> หมายถึงสำเร็จสมบูรณ์",
-      why: "โปรแกรม Client (เช่น JavaScript <code>fetch()</code> หรือ Postman) ใช้รหัสนี้ตรวจสอบก่อนอ่านเนื้อหา: <code>2xx</code> = สำเร็จ, <code>400</code> = ข้อมูลที่ส่งมาผิด, <code>404</code> = ไม่พบเส้นทาง",
+      why: "เบราว์เซอร์และโปรแกรม Client (เช่น JavaScript <code>fetch()</code> หรือแท็บ Status ในแท็บ F12 &rarr; Network) ใช้รหัสนี้ตรวจสอบก่อนอ่านเนื้อหา: <code>2xx</code> = สำเร็จ, <code>400</code> = ข้อมูลที่ส่งมาผิด, <code>404</code> = ไม่พบเส้นทาง",
       exampleGet: "<code>HTTP/1.1 200 OK</code> &rarr; ESP32 อ่านเซนเซอร์และสร้าง HTML สำเร็จ",
       examplePost: "<code>HTTP/1.1 200 OK</code> &rarr; ESP32 รับ JSON ถูกต้องและสั่งงาน LED แล้ว"
     },
@@ -331,6 +341,11 @@
       '    <button type="button" class="btn btn-primary" data-preset="get">Preset: GET / (ขอหน้าเว็บ)</button>',
       '    <button type="button" class="btn btn-outline" data-preset="post">Preset: POST /api/led (สั่งงาน LED)</button>',
       '  </div>',
+      '</div>',
+      '<div class="callout callout-teal" style="margin-bottom:14px;">',
+      '  <strong>1. จุดประสงค์:</strong> แยกแยะองค์ประกอบทั้ง 3 ส่วนของข้อความ HTTP (บรรทัดแรก, Headers, Body) ทั้งฝั่ง Request และ Response<br>',
+      '  <strong>2. วิธีทดลอง:</strong> กดสลับ Preset ระหว่าง <code>GET /</code> กับ <code>POST /api/led</code> แล้วคลิกที่ส่วนต่างๆ ในกล่องข้อความ (หรือปุ่มด้านบน) เพื่อเจาะดูความหมาย<br>',
+      '  <strong>3. สิ่งที่สังเกตได้ / อธิบายผล:</strong> <code>GET</code> ใช้ขอดูข้อมูลจึงไม่มี Request Body ส่วน <code>POST</code> ใช้ส่งคำสั่งจึงต้องระบุ <code>Content-Type</code> และแนบ JSON Body',
       '</div>',
       '<div class="explain-chip-list" id="h1-an-chips" style="margin-bottom:14px;"></div>',
       '<div class="grid-1-2">',
@@ -434,6 +449,12 @@
         '</div>',
         '<div class="callout callout-teal">',
         '  <strong>ตัวอย่างใน Preset ปัจจุบัน:</strong><br>' + (isGet ? info.exampleGet : info.examplePost),
+        '</div>',
+        '<div class="callout" style="font-size:0.88rem;">',
+        '  <strong>อธิบายผลจากการเลือก (' + (isGet ? 'GET /' : 'POST /api/led') + ' &bull; ' + escapeHtml(info.title) + '):</strong><br>' +
+             (isGet
+               ? 'เมื่อเบราว์เซอร์เปิดหน้าแรก <code>GET /</code> ข้อความส่วนนี้ช่วยให้ ESP32 รู้ว่าต้องเรียก <code>handleRoot()</code> และส่งหน้าเว็บ HTML กลับมาแสดงผลในแท็บ Network ของ F12'
+               : 'เมื่อหน้า Dashboard สั่งงาน <code>POST /api/led</code> ข้อความส่วนนี้ทำงานร่วมกับ <code>Content-Type: application/json</code> และ Body เพื่อส่งคำสั่งเปลี่ยนโหมดไฟเข้าสู่ ESP32 อย่างถูกต้อง'),
         '</div>'
       ].join("");
     }
@@ -486,6 +507,8 @@
     var boardRaw = 2048;
     var browserRaw = 2048;
     var showRawHtml = false;
+    var hasInteracted = false;
+    var refreshCount = 0;
     var animTimers = { req: null, res: null };
     var serialLogs = [
       "[WIFI] Connecting to YOUR_WIFI_NAME....",
@@ -499,6 +522,11 @@
       '    <h3>Basic Web Server Simulator (ส่งหน้าเว็บ HTML ทั้งหน้า)</h3>',
       '    <p class="card-desc">ทดลองเลื่อนตัวต้านทานปรับค่าได้ (Potentiometer) บนบอร์ด ESP32 จำลอง แล้วสังเกตว่าทำไมหน้าเว็บบนเบราว์เซอร์จึงไม่เปลี่ยนจนกว่าจะ<strong>กดปุ่ม Refresh (หรือกด F5 บนคีย์บอร์ด)</strong></p>',
       '  </div>',
+      '</div>',
+      '<div class="callout callout-teal" style="margin-bottom:14px;">',
+      '  <strong>1. จุดประสงค์:</strong> เข้าใจข้อจำกัดของ Web Server แบบดั้งเดิม (ตอนที่ 1) ที่ส่งหน้า HTML ทั้งหน้า และเห็นเหตุผลที่ต้องเปลี่ยนเป็น REST API + JSON ในชั่วโมงที่ 2<br>',
+      '  <strong>2. วิธีทดลอง:</strong> เลื่อนแถบ <strong>Potentiometer</strong> บนบอร์ด ESP32 ทางซ้าย สังเกตตัวเลขบนเบราว์เซอร์ทางขวา จากนั้นกดปุ่ม <strong>Refresh (F5)</strong> เพื่อดูการส่งข้อมูล<br>',
+      '  <strong>3. สิ่งที่สังเกตได้ / อธิบายผล:</strong> เมื่อบอร์ดเปลี่ยนค่า หน้าเว็บจะยังค้างค่าเดิมจนกว่าจะกด Refresh เพราะ ESP32 อ่านเซนเซอร์และสร้าง HTML ใหม่เฉพาะตอนได้รับคำขอ <code>GET /</code> เท่านั้น',
       '</div>',
       '<div class="packet-stage">',
       '  <div class="packet-node">Virtual Browser<br><small style="font-weight:400;color:var(--text-muted)">http://192.168.1.45/</small></div>',
@@ -564,7 +592,8 @@
       '      </div>',
       '    </div>',
       '  </div>',
-      '</div>'
+      '</div>',
+      '<div class="callout" id="h1-ws-dynamic-result" style="margin-top:14px;"></div>'
     ].join("");
 
     var sliderEl = document.getElementById("h1-pot-slider");
@@ -578,6 +607,7 @@
     var toggleRawBtn = document.getElementById("h1-toggle-raw-html");
     var rawHtmlPanelEl = document.getElementById("h1-raw-html-panel");
     var rawHtmlBoxEl = document.getElementById("h1-raw-html-box");
+    var dynamicResultEl = document.getElementById("h1-ws-dynamic-result");
     var reqDot = document.getElementById("h1-ws-req-dot");
     var resDot = document.getElementById("h1-ws-res-dot");
 
@@ -627,6 +657,32 @@
         rawHtmlPanelEl.style.display = showRawHtml ? "block" : "none";
       }
       rawHtmlBoxEl.textContent = buildListing1HtmlResponse(browserRaw);
+
+      if (dynamicResultEl) {
+        if (isStale) {
+          dynamicResultEl.className = "callout callout-amber";
+          dynamicResultEl.innerHTML =
+            "<strong>อธิบายผลขณะนี้ (ค่าบนบอร์ดกับหน้าเว็บไม่ตรงกัน):</strong> " +
+            "บอร์ด ESP32 อ่านค่า Potentiometer ใหม่ได้ <code>" + boardRaw + " (" + boardVolt + " V)</code> แล้ว " +
+            "แต่หน้าเว็บยังค้างอยู่ที่ <code>" + browserRaw + " (" + browserVolt + " V)</code> เพราะเบราว์เซอร์ยังไม่ได้ส่งคำขอ <code>GET /</code> รอบใหม่ไปหาบอร์ด " +
+            "<strong>ลองกดปุ่ม Refresh (F5)</strong> เพื่อดูการส่งหน้า HTML ใหม่ทั้งหน้า!";
+        } else if (refreshCount > 0) {
+          dynamicResultEl.className = "callout callout-teal";
+          dynamicResultEl.innerHTML =
+            "<strong>อธิบายผลหลังกด Refresh (ครั้งที่ " + refreshCount + "):</strong> " +
+            "เบราว์เซอร์ส่ง <code>GET /</code> ไปยัง ESP32 &rarr; ฟังก์ชัน <code>handleRoot()</code> อ่านค่า <code>analogRead(34)</code> ได้ <code>" + browserRaw + " (" + browserVolt + " V)</code> " +
+            "แล้วสร้างและส่งหน้า HTML ใหม่ทั้งหน้า (~530 Bytes) กลับมาทับหน้าเดิม จึงเห็นค่าตรงกันแล้ว " +
+            "(ข้อจำกัดคือต้องโหลดใหม่ทั้งหน้าทุกครั้งและกินข้อมูล ~530 B ต่อรอบ แทนที่จะส่งแค่ JSON ~30 B)";
+        } else if (hasInteracted) {
+          dynamicResultEl.className = "callout";
+          dynamicResultEl.innerHTML =
+            "<strong>อธิบายผลขณะนี้:</strong> ค่าบนบอร์ดกลับมาตรงกับหน้าเว็บที่ <code>" + boardRaw + " (" + boardVolt + " V)</code> แล้ว ลองปรับไปค่าอื่นแล้วสังเกตพฤติกรรมอีกครั้ง";
+        } else {
+          dynamicResultEl.className = "callout";
+          dynamicResultEl.innerHTML =
+            "<strong>พร้อมทดลอง:</strong> ลองลากแถบ Potentiometer ทางซ้าย หรือกดปุ่มค่าที่ตั้งไว้ (<code>0</code>, <code>1024</code>, <code>4095</code>) เพื่อดูผลลัพธ์บนหน้าเบราว์เซอร์";
+        }
+      }
     }
 
     function handleRefresh() {
@@ -639,6 +695,7 @@
         "200 OK + text/html ~530 B",
         function () {
           browserRaw = snapshotAtRequest;
+          refreshCount += 1;
           serialLogs.push("[HTTP] GET / -> 200 OK (530 B)");
           renderBoardSide();
           renderBrowserSide();
@@ -648,6 +705,7 @@
 
     sliderEl.addEventListener("input", function () {
       boardRaw = parseInt(sliderEl.value, 10) || 0;
+      hasInteracted = true;
       renderBoardSide();
       renderBrowserSide();
     });
@@ -656,6 +714,7 @@
       var btn = e.target.closest("button[data-raw]");
       if (!btn) return;
       boardRaw = parseInt(btn.getAttribute("data-raw"), 10) || 0;
+      hasInteracted = true;
       renderBoardSide();
       renderBrowserSide();
     });

@@ -125,6 +125,8 @@
       pendingQueue: [], // { id, queuedAtSimMs, remainingAtClickMs }
       reqSeq: 0,
       logs: [], // last 6 requests
+      lastDelayLatency: null,
+      lastMillisLatency: null,
       timeline: [],
       lastBannerType: "info",
       lastBannerHtml: "พร้อมจำลอง — ลองกดปุ่ม <strong>ยิง HTTP Request (GET /api/sensor)</strong> ตอนอยู่ในโหมด <code>delay(500)</code> แล้วสลับไปเทียบกับ <code>millis()</code>"
@@ -196,6 +198,12 @@
         '</div>' +
       '</div>' +
 
+      '<div class="callout callout-teal" style="margin-bottom:14px;">' +
+        '<strong>1. จุดประสงค์:</strong> เห็นความแตกต่างระหว่างการรอแบบขวางทาง (<code>delay(500)</code>) ที่ทำให้ Web Server ค้าง กับการใช้ <code>millis()</code> แบบ Non-blocking ที่ให้ไฟกระพริบและตอบ HTTP ได้พร้อมกัน<br>' +
+        '<strong>2. วิธีทดลอง:</strong> กดปุ่ม <strong>ยิง HTTP Request (GET /api/sensor)</strong> ขณะอยู่ในโหมดสีแดง <code>delay(500)</code> สัก 1&ndash;2 ครั้ง แล้วสลับเป็นโหมดสีเขียว <strong><code>millis()</code> Non-blocking</strong> แล้วยิง Request อีกครั้ง<br>' +
+        '<strong>3. สิ่งที่สังเกตได้ / อธิบายผล:</strong> ทั้งสองโหมดกระพริบ LED ทุก 500 ms เท่ากัน แต่ในโหมด <code>delay(500)</code> คำขอจะค้างรอ (WAIT) สูงสุดถึง ~500 ms กว่า <code>handleClient()</code> จะทำงาน ส่วนโหมด <code>millis()</code> ตอบ <code>200 OK</code> ทันทีใน 2&ndash;4 ms' +
+      '</div>' +
+
       '<div class="h3-toolbar">' +
         '<div class="h3-btn-group">' +
           '<button type="button" id="h3-btn-mode-delay" class="btn btn-danger">แบบมีปัญหา (<code>delay(500)</code>)</button>' +
@@ -265,6 +273,7 @@
           '</div>' +
 
           '<div id="h3-sim-banner" class="callout" style="margin-top:12px;"></div>' +
+          '<div id="h3-latency-takeaway" style="margin-top:10px;"></div>' +
 
           '<div style="margin-top:14px;">' +
             '<strong style="display:block; margin-bottom:2px; font-size:0.92rem;">Request Latency Log (6 รายการล่าสุด)</strong>' +
@@ -301,6 +310,7 @@
     var elSimClock = document.getElementById("h3-sim-clock");
     var elTimelineBar = document.getElementById("h3-timeline-bar");
     var elSimBanner = document.getElementById("h3-sim-banner");
+    var elLatencyTakeaway = document.getElementById("h3-latency-takeaway");
     var elLogTbody = document.getElementById("h3-log-tbody");
 
     function initTimelineSlots() {
@@ -438,6 +448,33 @@
       elSimBanner.className = bannerClass;
       elSimBanner.innerHTML = state.lastBannerHtml;
 
+      // Dynamic latency comparison takeaway badge
+      if (elLatencyTakeaway) {
+        var delayBadge = state.lastDelayLatency != null
+          ? '<span class="pill pill-red">delay(500) ล่าสุด: ' + state.lastDelayLatency + " ms</span>"
+          : '<span class="pill pill-blue">delay(500): ยังไม่ได้ยิงทดสอบ</span>';
+        var millisBadge = state.lastMillisLatency != null
+          ? '<span class="pill pill-green">millis() ล่าสุด: ' + state.lastMillisLatency + " ms</span>"
+          : '<span class="pill pill-blue">millis(): ยังไม่ได้ยิงทดสอบ</span>';
+        var compareNote = "";
+        if (state.lastDelayLatency != null && state.lastMillisLatency != null) {
+          var ratio = Math.max(1, Math.round(state.lastDelayLatency / Math.max(1, state.lastMillisLatency)));
+          compareNote = '<span class="pill pill-teal">millis() เร็วกว่า ~' + ratio + " เท่า!</span> " +
+            '<span style="font-size:0.84rem;color:var(--text);">เพราะ <code>loop()</code> ไม่ติดค้างจึงเรียก <code>server.handleClient()</code> ได้ทันที</span>';
+        } else if (state.lastDelayLatency != null) {
+          compareNote = '<span style="font-size:0.84rem;color:var(--text-muted);">ลองสลับเป็นโหมด <code>millis()</code> แล้วยิง Request เพื่อเทียบความต่าง</span>';
+        } else if (state.lastMillisLatency != null) {
+          compareNote = '<span style="font-size:0.84rem;color:var(--text-muted);">ลองสลับเป็นโหมด <code>delay(500)</code> แล้วยิง Request เพื่อเทียบอาการรอค้าง</span>';
+        } else {
+          compareNote = '<span style="font-size:0.84rem;color:var(--text-muted);">กดปุ่ม <strong>ยิง HTTP Request</strong> ในทั้ง 2 โหมดเพื่อเทียบค่า Latency จริง</span>';
+        }
+        elLatencyTakeaway.innerHTML =
+          '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:#ffffff;">' +
+            '<strong style="font-size:0.84rem;color:var(--primary);">สรุปเทียบ Latency:</strong> ' +
+            delayBadge + " " + millisBadge + " " + compareNote +
+          "</div>";
+      }
+
       // Request Log table
       if (state.logs.length === 0) {
         elLogTbody.innerHTML =
@@ -466,6 +503,7 @@
       for (var i = 0; i < state.pendingQueue.length; i++) {
         var req = state.pendingQueue[i];
         var totalLatency = Math.max(12, Math.round(state.simMs - req.queuedAtSimMs + 2));
+        state.lastDelayLatency = totalLatency;
         addLogEntry(
           "delay(500)",
           totalLatency,
@@ -579,6 +617,7 @@
 
       if (state.mode === "millis") {
         var fastLatency = 2 + (state.reqSeq % 3); // 2-4 ms
+        state.lastMillisLatency = fastLatency;
         state.slotHadHttp = true;
         addLogEntry(
           "millis()",
@@ -622,6 +661,8 @@
       state.pendingQueue = [];
       state.reqSeq = 0;
       state.logs = [];
+      state.lastDelayLatency = null;
+      state.lastMillisLatency = null;
       initTimelineSlots();
       setBanner(
         state.mode === "delay" ? "red" : "teal",
@@ -691,8 +732,8 @@
       },
       {
         id: "step5",
-        title: "เปิดหน้าเว็บ http://<ESP32_IP>/ และทดสอบด้วย DevTools (F12) + curl.exe / Postman",
-        detail: "เปิดแท็บ Network ใน F12 เพื่อดูการยิง fetch('/api/sensor') และทดสอบยิง POST /api/led รวมถึงเคส 400 / 404 ด้วย curl.exe"
+        title: "เปิดหน้าเว็บ http://<ESP32_IP>/ แล้วทดสอบด้วย Browser DevTools (F12 -> Network -> Fetch/XHR) และช่อง URL",
+        detail: "กด F12 เปิดแท็บ Network แล้วเลือกตัวกรอง Fetch/XHR เพื่อสังเกตการดึงค่า GET /api/sensor ทุก 1 วินาทีและคำสั่ง POST /api/led จากปุ่มบนหน้าเว็บ จากนั้นลองพิมพ์ /api/sensor, /api/led และ /api/unknown ในช่อง URL ของเบราว์เซอร์เพื่อตรวจคำตอบ JSON (200 OK) และเคส 404 Not Found"
       }
     ];
 
@@ -974,7 +1015,7 @@
           "ไม่สามารถทำได้ เพราะ ESP32 WebServer คุยกับเว็บเบราว์เซอร์ได้อย่างเดียว"
         ],
         answerIdx: 1,
-        explain: "นี่คือหัวใจของการแยก UI (HTML_DASHBOARD) ออกจากข้อมูล (RESTful API)! ไม่ว่าจะเป็นเบราว์เซอร์, curl.exe, Postman, Python (requests) หรือ Mobile App ก็สามารถเรียก /api/sensor และ /api/led ด้วยมาตรฐาน HTTP + JSON เดียวกันได้ทันที"
+        explain: "นี่คือหัวใจของการแยก UI (HTML_DASHBOARD) ออกจากข้อมูล (RESTful API)! ไม่ว่าจะเป็นเว็บเบราว์เซอร์, แท็บ Console/Fetch ใน DevTools (F12), สคริปต์ Python (requests) หรือ Mobile App ก็สามารถเรียก /api/sensor และ /api/led ด้วยมาตรฐาน HTTP + JSON เดียวกันได้ทันที"
       }
     ];
 
@@ -1232,6 +1273,11 @@
           '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">' +
             '<h4 style="margin:0;">Part A &mdash; Applied API Designer Sandbox (ต่อยอดจาก Post-Lab Challenge)</h4>' +
             '<span class="pill pill-amber">สถานการณ์จำลอง</span>' +
+          '</div>' +
+          '<div class="callout callout-teal" style="margin:0 0 12px;">' +
+            '<strong>1. จุดประสงค์:</strong> ฝึกออกแบบ RESTful Endpoint ใหม่สำหรับฮาร์ดแวร์เพิ่มเติม (เซนเซอร์อุณหภูมิและหลอดไฟ Relay) ตามหลักสากลก่อนนำไปเขียนโค้ดจริงบน ESP32<br>' +
+            '<strong>2. วิธีทดลอง:</strong> เลือกภารกิจในข้อ 1 แล้วเลือก <strong>HTTP Method</strong>, <strong>Endpoint</strong> และกำหนด <strong>JSON Body</strong> (หรือปล่อยว่างสำหรับ <code>GET</code>) จากนั้นกดปุ่ม <strong>ตรวจการออกแบบ</strong><br>' +
+            '<strong>3. สิ่งที่สังเกตได้ / อธิบายผล:</strong> ระบบจะตรวจความถูกต้องพร้อมแสดงตัวอย่าง HTTP Request/Response และโครงสร้างโค้ด <code>ArduinoJson v7</code> ที่นำไปต่อยอดบนบอร์ดได้ทันที' +
           '</div>' +
           '<p style="margin-top:0;"><strong>โจทย์:</strong> &ldquo;ต้องการเพิ่มเซนเซอร์วัดอุณหภูมิ (<code>temp</code>) และต่อหลอดไฟ Relay เพิ่มอีก 1 ดวง (<code>relay</code>)&rdquo; &mdash; ลองเลือกองค์ประกอบ API ให้ถูกต้องตามหลัก RESTful</p>' +
           '<div class="callout" style="margin:0 0 12px; padding:10px 12px; font-size:0.84rem; line-height:1.5;">' +
